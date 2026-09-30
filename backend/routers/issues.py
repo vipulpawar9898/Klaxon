@@ -14,11 +14,17 @@ from core.ai_router import (
     AIModelRouter,
     AIModelUnavailable,
 )
+from core.ratelimit import explain_limiter
 from core.triage import TriageFailed, run_triage
 
 router = APIRouter()
 
 OPEN_STATUSES = ("unresolved", "regressed")
+
+# Default stays small for any caller that doesn't ask for more; the cap keeps
+# a client from requesting the whole table in one query (the dashboard fetches
+# up to 500 to filter/sort/search locally, which is the real ceiling it needs).
+MAX_LIMIT = 500
 
 
 @router.get("")
@@ -33,6 +39,8 @@ def list_issues(
     # someone's production traffic: they are readable only by the account that
     # owns the project, never by anyone who can guess a project id.
     owned_project(session, user, project_id)
+
+    limit = min(limit, MAX_LIMIT)
 
     query = select(Issue).where(Issue.project_id == project_id)
     if status == "open":
@@ -124,6 +132,16 @@ def explain_issue(
     stored = _stored_triage(issue)
     if stored and not refresh:
         return {"issue_id": issue_id, **stored}
+
+    # Keyed per-user, not per-request IP: this only runs when a model call is
+    # actually about to happen, so a cache hit above never spends budget.
+    allowed, retry_after = explain_limiter.allow(user.id)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Rate limit exceeded",
+            headers={"Retry-After": str(retry_after)},
+        )
 
     latest = session.exec(
         select(Event)

@@ -17,6 +17,22 @@ logger = logging.getLogger(__name__)
 
 TIMEOUT = 5
 
+
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """urlopen follows 3xx automatically without re-checking the new target
+    against check_webhook_url — so a webhook pointed at an attacker server
+    that 302s to 169.254.169.254 would sail straight past the SSRF guard.
+    Webhooks don't need to follow redirects, so refuse all of them instead
+    of re-validating each hop; returning None here makes urllib surface the
+    redirect response as an HTTPError rather than chasing it."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+# Built once: a single opener with redirects disabled, reused for every call.
+_opener = urllib.request.build_opener(_NoRedirects)
+
 # Delivery runs off the worker's main loop, in parallel, so N slow webhooks
 # cost roughly TIMEOUT total instead of N * TIMEOUT serially. Small on purpose
 # — this is notification fan-out, not a request-serving pool.
@@ -35,7 +51,7 @@ def deliver(url: str, payload: dict) -> Tuple[bool, str]:
         url, data=body, headers={"Content-Type": "application/json"}, method="POST"
     )
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT):
+        with _opener.open(request, timeout=TIMEOUT):
             return True, ""
     except Exception as e:
         return False, str(e)

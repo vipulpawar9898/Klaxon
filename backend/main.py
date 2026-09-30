@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.db import init_db
-from backend.routers import alerts, auth, billing, feedback, ingest, issues, loader, models_router, vcs
+from backend.routers import alerts, auth, billing, feedback, ingest, issues, loader, models_router
 from core.worker import worker
 
 
@@ -51,7 +51,6 @@ app.include_router(ingest.router, prefix="/api", tags=["ingest"])
 app.include_router(issues.router, prefix="/api/issues", tags=["issues"])
 app.include_router(alerts.router, prefix="/api/alerts", tags=["alerts"])
 app.include_router(models_router.router, prefix="/api/models", tags=["models"])
-app.include_router(vcs.router, prefix="/api/vcs", tags=["vcs"])
 app.include_router(feedback.router, prefix="/api/feedback", tags=["feedback"])
 app.include_router(billing.router, prefix="/api/billing", tags=["billing"])
 

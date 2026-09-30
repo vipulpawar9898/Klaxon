@@ -15,14 +15,15 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
-from backend.db import IS_SQLITE, engine
+from backend.db import engine
 from backend.models import PendingEvent
 from backend.schemas import EventIngest
 from core import alerts, notify, retention
 from core.ingest import process_event
+from core.rowlock import skip_locked
 
 logger = logging.getLogger(__name__)
 
@@ -64,14 +65,9 @@ def _claim(session: Session, limit: int) -> list[PendingEvent]:
         .order_by(PendingEvent.id)  # type: ignore[arg-type]
         .limit(limit)
     )
-    if not IS_SQLITE:
-        # Postgres only. Without this the read and the write are separate, so
-        # two workers can both see a row unlocked and both process it. SQLite
-        # has no row locks, but it also serialises writers, which bounds the
-        # damage to the single-process case this falls back to.
-        query = query.with_for_update(skip_locked=True)
-
-    rows = session.exec(query).all()
+    # Without this the read and the write are separate, so two workers can
+    # both see a row unlocked and both process it.
+    rows = session.exec(skip_locked(query)).all()
 
     claimed = []
     now = _utcnow()
@@ -119,8 +115,12 @@ def drain_once(limit: int = BATCH_SIZE) -> int:
 
 
 def queue_depth() -> int:
+    # A real COUNT(*), not len() on every fetched id — this is polled (the
+    # /api/queue endpoint, wait_until_drained's loop) and pulling every row's
+    # id into Python just to count them gets slower with the backlog instead
+    # of staying cheap.
     with Session(engine) as session:
-        return len(session.exec(select(PendingEvent.id)).all())
+        return session.exec(select(func.count()).select_from(PendingEvent)).one()
 
 
 class IngestWorker:

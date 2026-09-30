@@ -76,8 +76,11 @@ export const api = {
   createProject: (name: string) =>
     request<Project>('/projects', { method: 'POST', body: JSON.stringify({ name }) }),
 
-  issues: (projectId: number, status: 'open' | 'all' | IssueStatus = 'open') =>
-    request<Issue[]>(`/issues?project_id=${projectId}&status=${status}`),
+  // `limit` defaults to 500 — the backend's own cap — so callers that want
+  // "everything" (e.g. IssuesPane's local filter/sort/search) actually get
+  // the full list instead of silently truncating at the backend's default.
+  issues: (projectId: number, status: 'open' | 'all' | IssueStatus = 'open', limit = 500) =>
+    request<Issue[]>(`/issues?project_id=${projectId}&status=${status}&limit=${limit}`),
 
   issue: (id: number) => request<IssueDetail>(`/issues/${id}`),
 

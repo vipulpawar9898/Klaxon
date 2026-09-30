@@ -11,12 +11,14 @@ one retry policy in the codebase, not two that can drift apart.
 import json
 import logging
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 from sqlmodel import Session, select
 
 from backend.models import PendingNotification
 from core import webhook
 from core.alerts import MAX_ATTEMPTS, RETRY_BACKOFF_S
+from core.rowlock import skip_locked
 
 logger = logging.getLogger(__name__)
 
@@ -39,11 +41,22 @@ def enqueue(session: Session, target: str, payload: dict) -> PendingNotification
     return row
 
 
+def _claim(session: Session, note_id: int) -> Optional[PendingNotification]:
+    """Re-select one row with a row lock right before delivering it — same
+    reasoning as core.alerts._claim: the batch query only proves a
+    notification *looked* due a moment ago, so two workers running
+    deliver_pending concurrently would otherwise both send it. None means
+    another worker already has this one."""
+    return session.exec(
+        skip_locked(select(PendingNotification).where(PendingNotification.id == note_id))
+    ).first()
+
+
 def deliver_pending(session: Session, limit: int = 20) -> int:
     """Attempt every notification that's due. Called from the worker's idle
     loop, same as alerts.retry_pending — never from a request path."""
     now = _utcnow()
-    candidates = session.exec(
+    query = (
         select(PendingNotification)
         .where(
             PendingNotification.delivered == False,  # noqa: E712
@@ -51,14 +64,20 @@ def deliver_pending(session: Session, limit: int = 20) -> int:
         )
         .order_by(PendingNotification.created_at)  # type: ignore[arg-type]
         .limit(limit)
-    ).all()
+    )
+    candidates = session.exec(skip_locked(query)).all()
     due = [
         n for n in candidates if n.next_attempt_at is None or _aware(n.next_attempt_at) <= now
     ]
     if not due:
         return 0
 
+    handled = 0
     for note in due:
+        note = _claim(session, note.id)
+        if note is None:
+            continue  # another worker's transaction holds this row
+        handled += 1
         try:
             body = json.loads(note.payload)
         except ValueError:
@@ -91,4 +110,4 @@ def deliver_pending(session: Session, limit: int = 20) -> int:
         session.add(note)
         session.commit()
 
-    return len(due)
+    return handled

@@ -87,3 +87,14 @@ FEEDBACK_RATE = 1 / 30  # one submission every 30 seconds, sustained
 FEEDBACK_BURST = 5
 
 feedback_limiter = RateLimiter(rate=FEEDBACK_RATE, burst=FEEDBACK_BURST)
+
+# AI triage: each call is a paid request to a third-party model, on an
+# authenticated endpoint — so this is keyed per-user (not per-address, which
+# would let one account behind many proxies evade it, and would punish a
+# shared office for one heavy user). 20/hour covers a person actually working
+# through a backlog of issues; the slow refill bounds the bill from a buggy
+# client that polls explain in a loop.
+EXPLAIN_RATE = 20 / 3600  # 20 an hour, sustained
+EXPLAIN_BURST = 20
+
+explain_limiter = RateLimiter(rate=EXPLAIN_RATE, burst=EXPLAIN_BURST)

@@ -409,7 +409,7 @@ export function IssuesPane({ projectId, onOpen }: Props) {
               </div>
 
               <p className="text-[12px] text-text-tertiary">
-                Showing {issues.length} of {counts.all} ·{' '}
+                Showing {issues.length} of {(all ?? []).length >= 500 ? '500+' : counts.all} ·{' '}
                 <kbd className="font-mono">j</kbd>/<kbd className="font-mono">k</kbd> to move,{' '}
                 <kbd className="font-mono">enter</kbd> to open,{' '}
                 <kbd className="font-mono">/</kbd> to search

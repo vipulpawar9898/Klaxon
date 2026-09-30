@@ -12,20 +12,14 @@ from backend.models import Issue, Project, User  # noqa: E402
 from backend.routers.auth import current_user  # noqa: E402
 from core import billing  # noqa: E402
 from core.ai_router import AIModelRouter  # noqa: E402
-from core.vcs import VersionControlIntegration  # noqa: E402
 
-# Single process-lifetime instances. Used by the AI triage layer (explaining a
-# stack trace) and by culprit-to-commit lookups; neither is on the ingest path.
+# Single process-lifetime instance. Used by the AI triage layer (explaining a
+# stack trace), which is never on the ingest path.
 ai_router = AIModelRouter()
-vcs = VersionControlIntegration(".", ai_router)
 
 
 def get_ai_router() -> AIModelRouter:
     return ai_router
-
-
-def get_vcs() -> VersionControlIntegration:
-    return vcs
 
 
 def require_active_account(user: User = Depends(current_user)) -> User:

@@ -13,6 +13,7 @@ from sqlmodel import Session, select
 
 from backend.models import Alert, AlertRule, Issue
 from core import webhook
+from core.rowlock import skip_locked
 
 logger = logging.getLogger(__name__)
 
@@ -176,13 +177,28 @@ def _try_deliver(session: Session, alert: Alert, target: str, payload: dict) -> 
     session.commit()
 
 
+def _claim(session: Session, alert_id: int) -> Optional[Alert]:
+    """Re-select one row with a row lock right before delivering it.
+
+    The batch query below only proves an alert *looked* due a moment ago —
+    on Postgres, without re-claiming it here, two workers running
+    retry_pending concurrently would both deliver the same webhook twice,
+    since SELECT and the eventual UPDATE-via-commit are otherwise separate.
+    A short per-row lock (rather than holding one lock per row for the whole
+    batch) lets concurrent workers still make progress on different rows
+    instead of serializing on the batch. None means another worker already
+    has this one.
+    """
+    return session.exec(skip_locked(select(Alert).where(Alert.id == alert_id))).first()
+
+
 def retry_pending(session: Session, limit: int = 20) -> int:
     """Deliver (or re-deliver) every webhook alert that's due. Called from the
     worker's idle loop — never from the ingest/grouping path, so a slow or
     dead endpoint costs nothing there.
     """
     now = _utcnow()
-    due = session.exec(
+    query = (
         select(Alert)
         .where(
             Alert.channel == "webhook",
@@ -191,7 +207,8 @@ def retry_pending(session: Session, limit: int = 20) -> int:
         )
         .order_by(Alert.created_at)  # type: ignore[arg-type]
         .limit(limit)
-    ).all()
+    )
+    due = session.exec(skip_locked(query)).all()
     # next_attempt_at is checked in Python, not the WHERE clause: it's NULL
     # both for "never tried yet" (deliver now) and "gave up" (never again,
     # already excluded by the attempts filter above), and SQLite's NULL
@@ -211,17 +228,24 @@ def retry_pending(session: Session, limit: int = 20) -> int:
         ).all()
     }
 
+    handled = 0
     for alert in due:
-        rule = rules.get(alert.rule_id) if alert.rule_id else None
-        issue = issues.get(alert.issue_id)
+        claimed = _claim(session, alert.id)
+        if claimed is None:
+            continue  # another worker's transaction holds this row
+
+        rule = rules.get(claimed.rule_id) if claimed.rule_id else None
+        issue = issues.get(claimed.issue_id)
         if not rule or not rule.target or not issue:
             # The rule or issue was deleted since this alert fired — nothing
             # left to retry against. Stop trying rather than fail forever.
-            alert.next_attempt_at = None
-            alert.attempts = MAX_ATTEMPTS
-            session.add(alert)
+            claimed.next_attempt_at = None
+            claimed.attempts = MAX_ATTEMPTS
+            session.add(claimed)
             session.commit()
+            handled += 1
             continue
-        _try_deliver(session, alert, rule.target, _payload(issue, alert.reason))
+        _try_deliver(session, claimed, rule.target, _payload(issue, claimed.reason))
+        handled += 1
 
-    return len(due)
+    return handled

@@ -4,8 +4,10 @@ from pydantic import BaseModel, Field
 
 class Breadcrumb(BaseModel):
     timestamp: Optional[float] = None
-    category: Optional[str] = None
-    message: Optional[str] = None
+    # The SDK already truncates at 300 chars before sending (sdk/klaxon.js);
+    # this is the backstop for any other client that doesn't.
+    category: Optional[str] = Field(default=None, max_length=200)
+    message: Optional[str] = Field(default=None, max_length=1000)
     level: str = "info"
 
 
@@ -16,7 +18,10 @@ class EventIngest(BaseModel):
     event_id: str = Field(min_length=8, max_length=64)
     type: str = "Error"
     value: str = ""
-    stacktrace: Optional[str] = None
+    # Generous enough for a real stack trace (deep recursion, minified bundles
+    # with long symbol names) but bounded so one event can't blow up storage
+    # or the triage prompt built from it.
+    stacktrace: Optional[str] = Field(default=None, max_length=20000)
     level: str = "error"
     environment: str = "production"
     release: Optional[str] = None

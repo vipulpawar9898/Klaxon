@@ -142,6 +142,10 @@ class AIModelRouter:
             raise AIModelUnavailable(f"{env} is not set")
         return key
 
+    def _configured_providers(self) -> List[ModelProvider]:
+        """PREFERENCE, filtered to providers with a key set, in order."""
+        return [p for p in PREFERENCE if os.getenv(PROVIDER_ENV[p][0])]
+
     def complete(
         self,
         prompt: str,
@@ -152,14 +156,40 @@ class AIModelRouter:
         """One-shot completion against whichever provider is configured.
 
         Raises AIModelUnavailable rather than returning an error string, so
-        callers can map the failure to a real HTTP status.
+        callers can map the failure to a real HTTP status. When `model` isn't
+        pinned by the caller, a provider that raises AIModelUnavailable (a
+        429, a rejected key, a network error) doesn't fail the call outright
+        — the next configured provider in PREFERENCE is tried instead, so one
+        provider's outage or rate limit doesn't take triage down when another
+        configured key would have worked.
         """
-        model = model or self.default_model()
-        if model is None:
+        if model is not None:
+            return self._complete_one(model, prompt, history, **kwargs)
+
+        candidates = self._configured_providers()
+        if not candidates:
             raise AIModelUnavailable(
                 "No AI key set — set GEMINI_API_KEY, GROQ_API_KEY or MISTRAL_API_KEY"
             )
 
+        last_error: Optional[AIModelUnavailable] = None
+        for candidate in candidates:
+            try:
+                return self._complete_one(candidate, prompt, history, **kwargs)
+            except AIModelUnavailable as e:
+                logger.warning("provider %s unavailable, falling back: %s", candidate.value, e)
+                last_error = e
+        raise last_error
+
+    def _complete_one(
+        self,
+        model: ModelProvider,
+        prompt: str,
+        history: Optional[List[ChatMessage]] = None,
+        **kwargs,
+    ) -> str:
+        """A single provider, no fallback. Split out of complete() so the
+        fallback loop above can call it per-candidate."""
         api_key = self._key_for(model)
         env, family, endpoint = PROVIDER_ENV[model]
         label = PROVIDER_LABEL[env]

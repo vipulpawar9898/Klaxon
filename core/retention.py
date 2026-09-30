@@ -16,6 +16,14 @@ Each window is chosen from what the data is actually *for*, not a round number:
   after an incident review.
 - Expired `authsession` rows are dead weight the moment they expire; the auth
   path already refuses them, so deleting them changes nothing but size.
+- `feedback` is low-volume (one row per submission, not per event) and useful
+  as product history — a bug report or a piece of praise still means
+  something months later, unlike a stack trace nobody looked at. It carries
+  an optional reporter email, which is exactly the kind of thing that
+  shouldn't be kept forever just because nothing was purging it, so it gets a
+  window rather than none: a year, long enough to still be useful for "has
+  anyone reported this before", short enough not to be an indefinite store of
+  someone's address.
 
 Issues are never purged. The counter on an issue is the product — losing it
 would rewrite history — and there is one row per distinct bug, not per event.
@@ -27,13 +35,14 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import delete
 from sqlmodel import Session
 
-from backend.models import Alert, AuthSession, Event, SeenEvent
+from backend.models import Alert, AuthSession, Event, Feedback, SeenEvent
 
 logger = logging.getLogger(__name__)
 
 SEEN_EVENT_DAYS = 1
 EVENT_DAYS = 30
 ALERT_DAYS = 90
+FEEDBACK_DAYS = 365
 
 
 def _cutoff(days: int) -> datetime:
@@ -58,6 +67,9 @@ def purge(session: Session) -> dict[str, int]:
         ).rowcount,
         "authsession": session.exec(
             delete(AuthSession).where(AuthSession.expires_at < now)
+        ).rowcount,
+        "feedback": session.exec(
+            delete(Feedback).where(Feedback.created_at < _cutoff(FEEDBACK_DAYS))
         ).rowcount,
     }
     session.commit()
