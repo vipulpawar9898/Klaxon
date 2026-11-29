@@ -1,14 +1,14 @@
 # Render blueprint: API (Python web service) + dashboard (static site).
 #
-# The database is Neon, not Render Postgres — there is deliberately no
-# `databases:` block. DATABASE_URL is a secret you paste in when the
-# Blueprint is created (sync: false = "prompt me, never commit it").
+# No database service: the API uses a local SQLite file. Render's free plan
+# has no persistent disk, so that data is wiped on every deploy and every
+# restart (including waking from sleep). Set DATABASE_URL to a Postgres
+# connection string later if data needs to survive.
 #
 # URLs: Render only uses a service's exact name as its subdomain if nobody else
-# has taken it. The two URLs below (KLAXON_INGEST_ORIGIN, VITE_API_BASE) assume
-# these names were free. After creating the Blueprint, confirm the API's real
-# URL on its Render page — if it got a random suffix, fix BOTH values.
-# If you rename a service, change both values to match.
+# has taken it. After creating the Blueprint, confirm the API's real URL on its
+# Render page. If it got a random suffix, fix both KLAXON_INGEST_ORIGIN and
+# VITE_API_BASE below.
 
 services:
   - type: web
@@ -29,8 +29,6 @@ services:
       # This is the version the test suite runs on.
       - key: PYTHON_VERSION
         value: 3.12.1
-      - key: DATABASE_URL
-        sync: false
       # The address customer browsers post to, used to build every DSN. Full
       # URL INCLUDING the scheme — a bare hostname produces a mangled DSN.
       - key: KLAXON_INGEST_ORIGIN
