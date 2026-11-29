@@ -1,58 +1,29 @@
-# Render blueprint: API (Python web service) + dashboard (static site).
+# Render blueprint: one web service that serves both the API (/api/*) and the
+# built React dashboard (every other path).
 #
 # No database service: the API uses a local SQLite file. Render's free plan
 # has no persistent disk, so that data is wiped on every deploy and every
 # restart (including waking from sleep). Set DATABASE_URL to a Postgres
 # connection string later if data needs to survive.
 #
-# URLs: Render only uses a service's exact name as its subdomain if nobody else
-# has taken it. After creating the Blueprint, confirm the API's real URL on its
-# Render page. If it got a random suffix, fix both KLAXON_INGEST_ORIGIN and
-# VITE_API_BASE below.
+# No URL settings needed: the dashboard calls /api on its own origin, and the
+# API derives its public address from Render's forwarded headers.
 
 services:
   - type: web
-    name: klaxon-api-vippawar
+    name: klaxon
     runtime: python
-    region: ohio
     plan: free
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt && cd frontend && npm ci && npm run build
     # $PORT is assigned by Render; 0.0.0.0 is required or the health check
     # cannot reach the process.
     startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
-      # Must be FULLY qualified (3.12.1, not 3.12) — and pinned: new services
-      # default to 3.14, which the pinned dependencies were never tested on.
-      # This is the version the test suite runs on.
       - key: PYTHON_VERSION
         value: 3.12.1
-      # The address customer browsers post to, used to build every DSN. Full
-      # URL INCLUDING the scheme — a bare hostname produces a mangled DSN.
-      - key: KLAXON_INGEST_ORIGIN
-        value: https://klaxon-api-vippawar.onrender.com
-      # One instance, so the queue drains in-process. Set to 0 and run a
-      # dedicated worker if this is ever scaled out.
-      - key: KLAXON_WORKER
-        value: "1"
-      # Optional, added in the dashboard after deploy:
-      #   GROQ_API_KEY  (only the "Explain" button uses it)
-
-  - type: web
-    name: klaxon-app-vippawar
-    runtime: static
-    buildCommand: cd frontend && npm ci && npm run build
-    staticPublishPath: frontend/dist
-    envVars:
-      # Vite 8 needs Node ^20.19 or >=22.12; this is what it was built with.
+      # Vite 8 needs Node ^20.19 or >=22.12.
       - key: NODE_VERSION
         value: 20.19.5
-      # Baked in at build time: the dashboard and API are separate origins, so
-      # the client cannot use a relative /api path.
-      - key: VITE_API_BASE
-        value: https://klaxon-api-vippawar.onrender.com/api
-    routes:
-      # SPA: every path must serve index.html or a refresh on /pricing 404s.
-      - type: rewrite
-        source: /*
-        destination: /index.html
+      # Optional, added in the dashboard after deploy:
+      #   GROQ_API_KEY  (only the "Explain" button uses it)

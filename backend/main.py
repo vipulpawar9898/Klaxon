@@ -1,8 +1,10 @@
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
 from backend.db import init_db
 from backend.routers import alerts, auth, ingest, issues, loader, models_router
@@ -25,7 +27,14 @@ async def lifespan(app: FastAPI):
 
 
 
-app = FastAPI(title="Klaxon API", lifespan=lifespan)
+app = FastAPI(
+    title="Klaxon API",
+    lifespan=lifespan,
+    # Under /api so they never shadow the dashboard's own /docs page.
+    docs_url="/api/docs",
+    redoc_url=None,
+    openapi_url="/api/openapi.json",
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -56,3 +65,22 @@ app.include_router(models_router.router, prefix="/api/models", tags=["models"])
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+
+# Serve the built dashboard (frontend/dist) from this same service, so one
+# deployment and one URL host both the API and the UI. Registered last so every
+# API route above wins. Skipped when the frontend has not been built (local dev
+# uses the Vite dev server instead).
+DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+if DIST.is_dir():
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def dashboard(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
+        file = (DIST / path).resolve()
+        if path and file.is_file() and file.is_relative_to(DIST):
+            return FileResponse(file)
+        # SPA fallback: client-side routes like /docs all load index.html.
+        return FileResponse(DIST / "index.html")
