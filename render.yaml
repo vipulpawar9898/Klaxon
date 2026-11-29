@@ -14,8 +14,6 @@ services:
   - type: web
     name: klaxon-api-vippawar
     runtime: python
-    # Ohio: same region as the Neon database (us-east-2), so every query is a
-    # few ms instead of ~250 ms from far away.
     region: ohio
     plan: free
     buildCommand: pip install -r requirements.txt
