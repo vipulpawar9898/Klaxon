@@ -101,18 +101,6 @@ export const api = {
   toggleRule: (ruleId: number) =>
     request<{ id: number; enabled: boolean }>(`/alerts/rules/${ruleId}/toggle`, { method: 'POST' }),
 
-  // Public — no session required, since the person reporting a problem may
-  // not be signed in (or may be reporting one that's stopping them from
-  // signing in at all).
-  submitFeedback: (body: { email?: string; message: string; page_url?: string }) =>
-    request<{ status: string }>('/feedback', { method: 'POST', body: JSON.stringify(body) }),
-
-  // Owner-only inbox — the backend returns 404 (not 403) for anyone else.
-  listFeedback: () =>
-    request<{ id: number; email: string | null; message: string; page_url: string | null; created_at: string }[]>(
-      '/feedback',
-    ),
-
   // Ingest is keyed by the project's public_key, not the session token — this
   // is the one call that authenticates itself, used only to seed sample
   // crashes into a fresh demo project. request() still attaches the bearer
@@ -125,24 +113,5 @@ export const api = {
     request<{ event_id: string }>(`/${projectId}/store?key=${publicKey}`, {
       method: 'POST',
       body: JSON.stringify(body),
-    }),
-
-  billingStatus: () =>
-    request<{ plan: 'free' | 'pro'; trial_ends_at: string | null; expired: boolean }>(
-      '/billing/status',
-    ),
-
-  // Both return a Stripe-hosted URL to redirect the browser to — no card
-  // field is ever handled by this app itself.
-  createCheckoutSession: (successUrl: string, cancelUrl: string) =>
-    request<{ url: string }>('/billing/checkout', {
-      method: 'POST',
-      body: JSON.stringify({ success_url: successUrl, cancel_url: cancelUrl }),
-    }),
-
-  createPortalSession: (returnUrl: string) =>
-    request<{ url: string }>('/billing/portal', {
-      method: 'POST',
-      body: JSON.stringify({ success_url: returnUrl, cancel_url: returnUrl }),
     }),
 }

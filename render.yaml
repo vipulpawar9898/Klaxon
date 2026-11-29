@@ -39,16 +39,8 @@ services:
       # dedicated worker if this is ever scaled out.
       - key: KLAXON_WORKER
         value: "1"
-      - key: STRIPE_SECRET_KEY
-        sync: false
-      - key: STRIPE_PRO_PRICE_ID
-        sync: false
-      # The account allowed to read the feedback inbox.
-      - key: KLAXON_OWNER_EMAIL
-        sync: false
-      # Not declared here on purpose, added in the dashboard after deploy:
-      #   STRIPE_WEBHOOK_SECRET  (only exists once the webhook endpoint does)
-      #   GROQ_API_KEY           (optional; only the "Explain" button uses it)
+      # Optional, added in the dashboard after deploy:
+      #   GROQ_API_KEY  (only the "Explain" button uses it)
 
   - type: web
     name: klaxon-app-vippawar

@@ -80,13 +80,6 @@ AUTH_BURST = 20  # enough that real people never notice it
 
 auth_limiter = RateLimiter(rate=AUTH_RATE, burst=AUTH_BURST)
 
-# Public feedback form: no login required, so the only defense against a bot
-# flooding it is the source address. Burst allows someone to fix a typo and
-# resubmit without hitting a wall; the slow refill is what stops a script.
-FEEDBACK_RATE = 1 / 30  # one submission every 30 seconds, sustained
-FEEDBACK_BURST = 5
-
-feedback_limiter = RateLimiter(rate=FEEDBACK_RATE, burst=FEEDBACK_BURST)
 
 # AI triage: each call is a paid request to a third-party model, on an
 # authenticated endpoint — so this is keyed per-user (not per-address, which

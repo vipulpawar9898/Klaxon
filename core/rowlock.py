@@ -1,6 +1,6 @@
 """SKIP LOCKED row-claiming, shared by every queue-like table more than one
-worker process can be polling at once: the ingest queue (core/worker.py),
-alert retries (core/alerts.py) and notification retries (core/notify.py).
+worker process can be polling at once: the ingest queue (core/worker.py) and
+alert retries (core/alerts.py).
 
 Postgres only. SQLite has no row-level locking and already serialises
 writers process-wide, so the single-node dev setup this falls back to needs

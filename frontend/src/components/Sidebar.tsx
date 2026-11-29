@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Bell, ChevronDown, Clock, CreditCard, HelpCircle, LayoutGrid, ListFilter, LogOut, Moon, Plug, Sun } from 'lucide-react'
+import { Bell, ChevronDown, HelpCircle, LayoutGrid, ListFilter, LogOut, Moon, Plug, Sun } from 'lucide-react'
 import { LogoMark, Wordmark } from './Logo'
 import { api } from '../lib/api'
 import { pickProjectId } from '../lib/pickProject'
 import { useTheme } from '../lib/useTheme'
 import type { Project } from '../lib/types'
 
-export type PaneKey = 'issues' | 'alerts' | 'setup' | 'billing'
+export type PaneKey = 'issues' | 'alerts' | 'setup'
 
 interface SidebarProps {
   activePane: PaneKey
@@ -16,16 +16,12 @@ interface SidebarProps {
   onExit: () => void
   email: string | null
   onSignOut: () => void
-  // null on Pro or a comped account (no trial clock at all) — the pill below
-  // only renders once there is an actual number to show.
-  trialDaysLeft: number | null
 }
 
 const NAV: { key: PaneKey; label: string; icon: typeof ListFilter }[] = [
   { key: 'issues', label: 'Issues', icon: ListFilter },
   { key: 'alerts', label: 'Alerts', icon: Bell },
   { key: 'setup', label: 'Setup', icon: Plug },
-  { key: 'billing', label: 'Billing', icon: CreditCard },
 ]
 
 export function Sidebar({
@@ -36,7 +32,6 @@ export function Sidebar({
   onExit,
   email,
   onSignOut,
-  trialDaysLeft,
 }: SidebarProps) {
   const [projects, setProjects] = useState<Project[]>([])
   const { theme, toggle: toggleTheme } = useTheme()
@@ -94,26 +89,6 @@ export function Sidebar({
           </div>
         )}
       </div>
-
-      {trialDaysLeft !== null && (
-        <button
-          onClick={() => onPaneChange('billing')}
-          className={`mx-3 mt-3 flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-[12.5px] transition-colors ${
-            trialDaysLeft <= 3
-              ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
-              : 'border-border-subtle bg-bg-surface text-text-secondary hover:bg-bg-raised'
-          }`}
-        >
-          <Clock size={14} className="shrink-0" />
-          <span>
-            {trialDaysLeft === 0
-              ? 'Trial ends today'
-              : trialDaysLeft === 1
-                ? '1 day left in trial'
-                : `${trialDaysLeft} days left in trial`}
-          </span>
-        </button>
-      )}
 
       <nav className="mt-3 space-y-0.5 px-3">
         {NAV.map(({ key, label, icon: Icon }) => (

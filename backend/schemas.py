@@ -53,24 +53,6 @@ class AuthResponse(BaseModel):
     user_id: int
 
 
-class CheckoutRequest(BaseModel):
-    # The frontend's own origin — the API has no reliable way to know where
-    # the dashboard is actually served from (dev vs. prod are different
-    # origins), so the client, which does know, supplies where Stripe should
-    # send the browser back to.
-    success_url: str = Field(min_length=1, max_length=500)
-    cancel_url: str = Field(min_length=1, max_length=500)
-
-
-class FeedbackCreate(BaseModel):
-    # No email pattern enforced, unlike Credentials: a malformed address here
-    # just means no reply is possible, never a security boundary, and
-    # rejecting a typo'd address would lose a real bug report over nothing.
-    email: Optional[str] = Field(default=None, max_length=254)
-    message: str = Field(min_length=1, max_length=4000)
-    page_url: Optional[str] = Field(default=None, max_length=500)
-
-
 class AlertRuleCreate(BaseModel):
     kind: str = "new_issue"  # new_issue | regression | volume
     threshold: int = Field(default=100, ge=1)

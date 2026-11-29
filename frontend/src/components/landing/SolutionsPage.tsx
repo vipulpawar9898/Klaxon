@@ -50,7 +50,6 @@ const AUDIENCES = [
     lede: 'You do not have an on-call rotation. You have you, and a phone.',
     points: [
       'One script tag. No build step, no agent, no config file to get wrong before the first event shows up.',
-      'Flat pricing, not a per-event meter that turns a viral morning into a surprise bill — see Pricing for the actual numbers.',
       'Self-hostable: the same deployment setup this product runs on is yours to point at your own infrastructure if you would rather own the data outright.',
     ],
   },

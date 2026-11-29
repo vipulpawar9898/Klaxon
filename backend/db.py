@@ -81,22 +81,12 @@ _COLUMN_MIGRATIONS: list[tuple[str, str, str]] = [
     # exists, so without this every read of an old row 500s.
     ("alert", "attempts", "INTEGER DEFAULT 0 NOT NULL"),
     ("alert", "next_attempt_at", "TIMESTAMP"),
-    # Billing. Same reasoning as the two above — an existing `user` table
-    # predates these and create_all() will not add them on its own.
     ("issue", "ai_severity", "VARCHAR"),
     ("issue", "ai_confidence", "FLOAT"),
     ("issue", "ai_root_cause", "VARCHAR"),
     ("issue", "ai_fix", "VARCHAR"),
     ("issue", "ai_model", "VARCHAR"),
     ("issue", "ai_explained_at", "TIMESTAMP"),
-    ("user", "plan", "VARCHAR DEFAULT 'free' NOT NULL"),
-    ("user", "stripe_customer_id", "VARCHAR"),
-    ("user", "stripe_subscription_id", "VARCHAR"),
-    # Nullable, no DEFAULT: every account that exists before this migration
-    # runs is backfilled as NULL ("never expires") rather than retroactively
-    # starting a 14-day clock on people who already signed up — only a fresh
-    # signup after this ships gets a real trial_ends_at set.
-    ("user", "trial_ends_at", "TIMESTAMP"),
 ]
 
 

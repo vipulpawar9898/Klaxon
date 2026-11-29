@@ -9,7 +9,7 @@ export interface NavItem {
    * long page (e.g. the home page's own in-page sections). */
   href?: string
   /** Navigates to a real route — used for links to the standalone pages
-   * (Platform, Solutions, Resources, Docs, Pricing). */
+   * (Platform, Solutions, Resources, Docs). */
   to?: string
   onSelect?: () => void
 }

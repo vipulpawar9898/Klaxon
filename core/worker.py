@@ -21,7 +21,7 @@ from sqlmodel import Session, select
 from backend.db import engine
 from backend.models import PendingEvent
 from backend.schemas import EventIngest
-from core import alerts, notify, retention
+from core import alerts, retention
 from core.ingest import process_event
 from core.rowlock import skip_locked
 
@@ -129,10 +129,10 @@ class IngestWorker:
         self._stop = threading.Event()
 
     def _run(self) -> None:
-        # Retention, alert retries and notification delivery all run on this
+        # Retention and alert retries both run on this
         # thread rather than a cron or a second process, so a single-node
         # deployment cannot forget to schedule any of them. Draining the crash
-        # queue always takes priority — the other three only run once there is
+        # queue always takes priority — the other two only run once there is
         # nothing waiting, so a webhook that is slow or down never delays the
         # event a real user is waiting to see grouped.
         next_purge = time.monotonic()
@@ -145,8 +145,6 @@ class IngestWorker:
                             retention.purge(session)
                     with Session(engine) as session:
                         alerts.retry_pending(session)
-                    with Session(engine) as session:
-                        notify.deliver_pending(session)
                     # Nothing waiting — back off rather than spin the CPU.
                     self._stop.wait(IDLE_SLEEP)
             except Exception:

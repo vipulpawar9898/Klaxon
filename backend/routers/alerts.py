@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
 from backend.db import get_session
-from backend.deps import owned_project, require_active_account
+from backend.deps import owned_project
 from backend.models import Alert, AlertRule, Issue, User
 from backend.routers.auth import current_user
 from backend.schemas import AlertRuleCreate
@@ -19,7 +19,7 @@ def list_alerts(
     project_id: int,
     limit: int = 50,
     session: Session = Depends(get_session),
-    user: User = Depends(require_active_account),
+    user: User = Depends(current_user),
 ):
     """Alerts that actually fired — the audit trail behind '1 alert sent'."""
     owned_project(session, user, project_id)
@@ -59,7 +59,7 @@ def list_alerts(
 def list_rules(
     project_id: int,
     session: Session = Depends(get_session),
-    user: User = Depends(require_active_account),
+    user: User = Depends(current_user),
 ):
     owned_project(session, user, project_id)
     rules = session.exec(select(AlertRule).where(AlertRule.project_id == project_id)).all()

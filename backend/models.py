@@ -15,22 +15,6 @@ class User(SQLModel, table=True):
     password_hash: str
     created_at: datetime = Field(default_factory=_utcnow)
 
-    # Billing. "free" until a checkout.session.completed webhook says
-    # otherwise — the webhook is the only thing that ever sets "pro", never
-    # the client-side checkout redirect, which a user controls and could
-    # revisit or replay.
-    plan: str = "free"  # free | pro
-    stripe_customer_id: Optional[str] = Field(default=None, index=True)
-    stripe_subscription_id: Optional[str] = None
-
-    # NULL means "never expires" — deliberately, not "no trial started". A
-    # brand-new signup gets now + 14 days set explicitly; an account that
-    # predates this feature, or one an operator has comp'd, is left NULL by
-    # the backfill migration and stays free indefinitely. Editing this column
-    # directly in the database is the intended way to extend, shorten, or
-    # remove a trial by hand — nothing caches it, so a direct edit takes
-    # effect on the very next request.
-    trial_ends_at: Optional[datetime] = Field(default=None, index=True)
 
 
 class AuthSession(SQLModel, table=True):
@@ -191,43 +175,3 @@ class Event(SQLModel, table=True):
     release: Optional[str] = None
     environment: str = "production"
     received_at: datetime = Field(default_factory=_utcnow, index=True)
-
-
-
-
-class Feedback(SQLModel, table=True):
-    """A bug report or comment submitted from the public site.
-
-    Deliberately not tied to a project or an account — the person hitting
-    "report a bug" on the marketing site is often not signed in at all, and
-    may be reporting a problem with the site itself rather than with any
-    project's crash data.
-    """
-
-    id: Optional[int] = Field(default=None, primary_key=True)
-    # Optional: a reporter who wants a reply leaves it, no account required.
-    email: Optional[str] = Field(default=None, max_length=254)
-    message: str = Field(max_length=4000)
-    # Which page they were on — context for the report, not a required field.
-    page_url: Optional[str] = Field(default=None, max_length=500)
-    user_agent: Optional[str] = Field(default=None, max_length=300)
-    created_at: datetime = Field(default_factory=_utcnow, index=True)
-
-
-class PendingNotification(SQLModel, table=True):
-    """A generic outbound webhook waiting to be sent, with retry.
-
-    Not tied to an Alert — this is the queue new feedback submissions go
-    through to reach an operator's Slack/Discord/etc, and is generic enough
-    for anything else that needs a durable "notify someone" later. The
-    request handler that creates a row here never makes the HTTP call itself;
-    the worker does, off the request path, same as ingest.
-    """
-
-    id: Optional[int] = Field(default=None, primary_key=True)
-    target: str  # webhook URL
-    payload: str  # JSON body to POST
-    attempts: int = 0
-    delivered: bool = False
-    next_attempt_at: Optional[datetime] = Field(default=None, index=True)
-    created_at: datetime = Field(default_factory=_utcnow, index=True)

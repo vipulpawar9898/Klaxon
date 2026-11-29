@@ -33,7 +33,6 @@ Everything is optional for local development. See `.env.example`.
 |---|---|
 | `DATABASE_URL` | Postgres connection string (SQLite is used if unset) |
 | `GEMINI_API_KEY` / `GROQ_API_KEY` / `MISTRAL_API_KEY` | Enables AI root-cause explanations |
-| `STRIPE_*` | Enables billing |
 
 ## License
 

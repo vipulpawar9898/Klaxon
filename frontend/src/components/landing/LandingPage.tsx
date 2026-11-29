@@ -376,9 +376,6 @@ export function LandingPage({ onStart, onDemo, onSignIn }: LandingProps) {
             <Link to="/docs" className="text-white/85 transition-colors hover:text-white">
               Docs
             </Link>
-            <Link to="/pricing" className="text-white/85 transition-colors hover:text-white">
-              Pricing
-            </Link>
           </nav>
 
           <div className="ml-auto flex items-center gap-3">
@@ -691,7 +688,7 @@ export function LandingPage({ onStart, onDemo, onSignIn }: LandingProps) {
       </section>
 
       {/* Final CTA */}
-      <section id="pricing" className="border-t border-landing-line/40 px-5 py-24 text-center sm:px-8">
+      <section id="get-started" className="border-t border-landing-line/40 px-5 py-24 text-center sm:px-8">
         <h2 data-reveal className="text-[34px] font-medium leading-tight sm:text-[50px]">
           Stop reading the feed.
           <br />
@@ -719,9 +716,6 @@ export function LandingPage({ onStart, onDemo, onSignIn }: LandingProps) {
             <LogoMark size={18} />
             <Wordmark className="text-[14px]" />
           </div>
-          <Link to="/feedback" className="text-[13px] text-landing-muted transition-colors hover:text-white">
-            Report a bug
-          </Link>
           <p className="text-[13px] text-landing-muted">A thousand crashes, one alert.</p>
         </div>
       </footer>

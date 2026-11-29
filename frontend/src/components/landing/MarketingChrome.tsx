@@ -8,7 +8,6 @@ const PAGES = [
   { to: '/solutions', label: 'Solutions' },
   { to: '/resources', label: 'Resources' },
   { to: '/docs', label: 'Docs' },
-  { to: '/pricing', label: 'Pricing' },
 ]
 
 /**
@@ -80,9 +79,6 @@ export function MarketingFooter() {
               {p.label}
             </Link>
           ))}
-          <Link to="/feedback" className="transition-colors hover:text-white">
-            Report a bug
-          </Link>
         </nav>
         <p className="text-[13px] text-landing-muted">A thousand crashes, one alert.</p>
       </div>

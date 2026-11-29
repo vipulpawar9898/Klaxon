@@ -1,8 +1,7 @@
 """The one place that actually sends a webhook POST.
 
-Both alert delivery and feedback notifications go through this — one place
-that validates the target and makes the HTTP call, rather than two copies of
-the same SSRF check and the same timeout handling drifting apart over time.
+Alert delivery goes through this: it validates the target (SSRF guard) and
+makes the HTTP call with a bounded timeout.
 """
 
 import json

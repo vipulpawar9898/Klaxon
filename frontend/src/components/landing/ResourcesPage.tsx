@@ -1,4 +1,4 @@
-import { BookOpen, LifeBuoy, ScrollText } from 'lucide-react'
+import { BookOpen, LifeBuoy } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useReveal } from '../../lib/useReveal'
 import { useMarketingNav } from '../../lib/useMarketingNav'
@@ -86,24 +86,6 @@ export function ResourcesPage() {
               </Link>
             ))}
           </div>
-        </div>
-      </section>
-
-      <section className="border-t border-landing-line/40 px-5 py-20 sm:px-8 sm:py-24">
-        <div className="mx-auto max-w-[1280px]">
-          <h2 data-reveal className="flex items-center gap-2.5 text-[26px] font-medium sm:text-[34px]">
-            <ScrollText size={22} className="text-landing-lime" /> Why flat pricing
-          </h2>
-          <p data-reveal className="mt-5 max-w-2xl text-[15.5px] leading-relaxed text-landing-muted">
-            Most error trackers meter by event volume, which means the worst day your app has — the
-            day a bad deploy loops on an exception — is also the day your bill spikes, right when
-            you least want to be thinking about it. Klaxon charges per project, flat, regardless of
-            how many events land in it. The full numbers are on{' '}
-            <Link to="/pricing" className="text-landing-pink underline underline-offset-2">
-              the pricing page
-            </Link>
-            .
-          </p>
         </div>
       </section>
 

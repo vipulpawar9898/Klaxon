@@ -23,7 +23,7 @@
         try {
           var path = location.pathname
           var signedIn = !!localStorage.getItem('klaxon.token')
-          var marketing = /^\/(platform|solutions|resources|docs|pricing|feedback)(\/|$)/.test(path)
+          var marketing = /^\/(platform|solutions|resources|docs)(\/|$)/.test(path)
           // "/" is the landing page for a visitor and the dashboard for a
           // signed-in user; every other route is decided by the list above.
           var landing = marketing || (path === '/' && !signedIn)

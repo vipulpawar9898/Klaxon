@@ -6,7 +6,7 @@ from sqlmodel import Session, select
 from backend.db import get_session
 from backend.models import User
 from backend.schemas import AuthResponse, Credentials
-from core import auth, billing
+from core import auth
 from core.projects import DEFAULT_PROJECT_NAME, provision_project
 from core.ratelimit import auth_limiter
 
@@ -55,14 +55,7 @@ def signup(body: Credentials, request: Request, session: Session = Depends(get_s
     if session.exec(select(User).where(User.email == email)).first():
         raise HTTPException(status_code=409, detail="That email is already registered")
 
-    # Every new signup starts a real trial clock — only accounts that existed
-    # before this feature shipped are grandfathered as "never expires" by the
-    # backfill migration.
-    user = User(
-        email=email,
-        password_hash=auth.hash_password(body.password),
-        trial_ends_at=billing.start_trial(),
-    )
+    user = User(email=email, password_hash=auth.hash_password(body.password))
     session.add(user)
     session.commit()
     session.refresh(user)

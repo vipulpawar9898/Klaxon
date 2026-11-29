@@ -5,19 +5,13 @@ import { IssuesPane } from './components/issues/IssuesPane'
 import { IssueDetail } from './components/issues/IssueDetail'
 import { AlertsPane } from './components/alerts/AlertsPane'
 import { SetupPane } from './components/setup/SetupPane'
-import { BillingPane } from './components/billing/BillingPane'
-import { TrialExpiredScreen } from './components/billing/TrialExpiredScreen'
 import { LandingPage } from './components/landing/LandingPage'
 import { PlatformPage } from './components/landing/PlatformPage'
 import { SolutionsPage } from './components/landing/SolutionsPage'
 import { ResourcesPage } from './components/landing/ResourcesPage'
 import { DocsPage } from './components/landing/DocsPage'
-import { PricingPage } from './components/landing/PricingPage'
-import { FeedbackPage } from './components/landing/FeedbackPage'
-import { FeedbackInboxPage } from './components/landing/FeedbackInboxPage'
 import { AuthPage, type AuthMode } from './components/auth/AuthPage'
 import { api, getToken, setToken } from './lib/api'
-import { daysLeft } from './lib/trial'
 import { useAlertNotifications } from './lib/useAlertNotifications'
 import { NotifyBanner } from './components/NotifyBanner'
 
@@ -39,7 +33,7 @@ export type { PaneKey }
  * landing page.
  *
  * The marketing site is five standalone routes (/platform, /solutions,
- * /resources, /docs, /pricing) plus this one ("/"), which is still the single
+ * /resources, /docs) plus this one ("/"), which is still the single
  * component that also owns auth and the dashboard. Those five pages have no
  * signed-in state of their own — their header CTAs navigate to
  * "/?start=signup" etc., and the effect below reads that on arrival and hands
@@ -61,18 +55,6 @@ function Home() {
   const { permission: notifyPermission, request: requestNotifyPermission } =
     useAlertNotifications(projectId)
   const [creating, setCreating] = useState(false)
-
-  // Checked once on entering the dashboard, before Sidebar or any pane
-  // mounts — an expired account never gets far enough to trigger the panes'
-  // own data fetches, which would otherwise 402 individually and need their
-  // own error handling. checkingExpiry starts true so the real dashboard
-  // never flashes on screen for a moment before this resolves.
-  const [expired, setExpired] = useState(false)
-  const [checkingExpiry, setCheckingExpiry] = useState(true)
-  // Days remaining, kept alongside `expired` from the same fetch rather than
-  // a second call from Sidebar — one request answers both "is this account
-  // blocked" and "what should the countdown in the sidebar say".
-  const [trialDaysLeft, setTrialDaysLeft] = useState<number | null>(null)
 
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -99,14 +81,12 @@ function Home() {
   // Everything the dashboard remembers is per-ACCOUNT, but this component
   // outlives a sign-out: without a page refresh, signing in as someone else
   // (or starting a demo) kept the previous account's selected project, open
-  // issue and trial state. The stale project id was the visible bug — the
+  // and open issue. The stale project id was the visible bug — the
   // Setup page waited forever on a project this account doesn't own.
   const resetDashboard = () => {
     setProjectId(null)
     setOpenIssueId(null)
     setActivePane('issues')
-    setExpired(false)
-    setTrialDaysLeft(null)
   }
 
   const startDemo = async () => {
@@ -175,22 +155,6 @@ function Home() {
       .catch(() => setToken(null))
       .finally(() => setRestoring(false))
   }, [])
-
-  // Runs once, on the transition into the dashboard — not on every render,
-  // and not inside the dashboard's own JSX, so it can't race Sidebar or a
-  // pane mounting first and firing its own (soon-to-402) fetch.
-  useEffect(() => {
-    if (view !== 'dashboard') return
-    setCheckingExpiry(true)
-    api
-      .billingStatus()
-      .then((s) => {
-        setExpired(s.expired)
-        setTrialDaysLeft(daysLeft(s.trial_ends_at))
-      })
-      .catch(() => setExpired(false)) // fail open: a status-check outage must never lock anyone out
-      .finally(() => setCheckingExpiry(false))
-  }, [view])
 
   // Handoff from the five marketing pages: their CTAs navigate here with
   // ?start=signup|signin|demo rather than duplicating auth state five times
@@ -264,14 +228,6 @@ function Home() {
     )
   }
 
-  if (checkingExpiry) {
-    return <div className="min-h-screen bg-bg-base" />
-  }
-
-  if (expired) {
-    return <TrialExpiredScreen onSignOut={signOut} />
-  }
-
   return (
     <div className="flex h-screen flex-col bg-bg-base text-text-primary">
       {isDemo && (
@@ -300,7 +256,6 @@ function Home() {
           onExit={() => setView('landing')}
           email={email}
           onSignOut={signOut}
-          trialDaysLeft={trialDaysLeft}
         />
 
         <main className="min-w-0 flex-1">
@@ -334,7 +289,6 @@ function Home() {
 
           {activePane === 'setup' && <SetupPane projectId={projectId} />}
 
-          {activePane === 'billing' && <BillingPane />}
         </main>
       </div>
     </div>
@@ -349,9 +303,6 @@ function App() {
       <Route path="/solutions" element={<SolutionsPage />} />
       <Route path="/resources" element={<ResourcesPage />} />
       <Route path="/docs" element={<DocsPage />} />
-      <Route path="/pricing" element={<PricingPage />} />
-      <Route path="/feedback" element={<FeedbackPage />} />
-      <Route path="/feedback/inbox" element={<FeedbackInboxPage />} />
     </Routes>
   )
 }

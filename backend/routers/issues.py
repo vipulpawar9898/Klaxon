@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
 from backend.db import get_session
-from backend.deps import get_ai_router, owned_issue, owned_project, require_active_account
+from backend.deps import get_ai_router, owned_issue, owned_project
 from backend.models import Event, Issue, User
 from backend.routers.auth import current_user
 from core.ai_router import (
@@ -33,7 +33,7 @@ def list_issues(
     status: str = "open",
     limit: int = 50,
     session: Session = Depends(get_session),
-    user: User = Depends(require_active_account),
+    user: User = Depends(current_user),
 ):
     # Crash reports carry request URLs, user context and stack traces from
     # someone's production traffic: they are readable only by the account that
@@ -70,7 +70,7 @@ def list_issues(
 def get_issue(
     issue_id: int,
     session: Session = Depends(get_session),
-    user: User = Depends(require_active_account),
+    user: User = Depends(current_user),
 ):
     issue = owned_issue(session, user, issue_id)
 
@@ -115,7 +115,7 @@ def explain_issue(
     issue_id: int,
     refresh: bool = False,
     session: Session = Depends(get_session),
-    user: User = Depends(require_active_account),
+    user: User = Depends(current_user),
     ai_router: AIModelRouter = Depends(get_ai_router),
 ):
     """Ask the configured LLM to explain the stack trace.
